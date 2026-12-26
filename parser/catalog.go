@@ -351,6 +351,9 @@ func (self *Table) tagToRecord(value *Value, header *PageHeader) *ordereddict.Di
 				case "Boolean":
 					if column.SpaceUsage == 1 {
 						result.Set(column.Name, self.ParseTaggedValueWithPrimitiveDecoder(self.ctx, buf, func(bytes []byte) any {
+							if len(bytes) < 1 {
+								return nil
+							}
 							return bytes[0] > 0
 						}))
 					}
@@ -358,6 +361,9 @@ func (self *Table) tagToRecord(value *Value, header *PageHeader) *ordereddict.Di
 				case "Signed byte":
 					if column.SpaceUsage == 1 {
 						result.Set(column.Name, self.ParseTaggedValueWithPrimitiveDecoder(self.ctx, buf, func(bytes []byte) any {
+							if len(bytes) < 1 {
+								return nil
+							}
 							return bytes[0]
 						}))
 					}
@@ -365,6 +371,9 @@ func (self *Table) tagToRecord(value *Value, header *PageHeader) *ordereddict.Di
 				case "Signed short":
 					if column.SpaceUsage == 2 {
 						result.Set(column.Name, self.ParseTaggedValueWithPrimitiveDecoder(self.ctx, buf, func(bytes []byte) any {
+							if len(bytes) < 2 {
+								return nil
+							}
 							return int16(binary.LittleEndian.Uint16(bytes))
 						}))
 					}
@@ -372,6 +381,9 @@ func (self *Table) tagToRecord(value *Value, header *PageHeader) *ordereddict.Di
 				case "Unsigned short":
 					if column.SpaceUsage == 2 {
 						result.Set(column.Name, self.ParseTaggedValueWithPrimitiveDecoder(self.ctx, buf, func(bytes []byte) any {
+							if len(bytes) < 2 {
+								return nil
+							}
 							return binary.LittleEndian.Uint16(bytes)
 						}))
 					}
@@ -379,6 +391,9 @@ func (self *Table) tagToRecord(value *Value, header *PageHeader) *ordereddict.Di
 				case "Signed long":
 					if column.SpaceUsage == 4 {
 						result.Set(column.Name, self.ParseTaggedValueWithPrimitiveDecoder(self.ctx, buf, func(bytes []byte) any {
+							if len(bytes) < 4 {
+								return nil
+							}
 							return int32(binary.LittleEndian.Uint32(bytes))
 						}))
 					}
@@ -386,6 +401,9 @@ func (self *Table) tagToRecord(value *Value, header *PageHeader) *ordereddict.Di
 				case "Unsigned long":
 					if column.SpaceUsage == 4 {
 						result.Set(column.Name, self.ParseTaggedValueWithPrimitiveDecoder(self.ctx, buf, func(bytes []byte) any {
+							if len(bytes) < 4 {
+								return nil
+							}
 							return binary.LittleEndian.Uint32(bytes)
 						}))
 					}
@@ -393,6 +411,9 @@ func (self *Table) tagToRecord(value *Value, header *PageHeader) *ordereddict.Di
 				case "Single precision FP":
 					if column.SpaceUsage == 4 {
 						result.Set(column.Name, self.ParseTaggedValueWithPrimitiveDecoder(self.ctx, buf, func(bytes []byte) any {
+							if len(bytes) < 4 {
+								return nil
+							}
 							return math.Float32frombits(binary.LittleEndian.Uint32(bytes))
 						}))
 					}
@@ -400,6 +421,9 @@ func (self *Table) tagToRecord(value *Value, header *PageHeader) *ordereddict.Di
 				case "Double precision FP":
 					if column.SpaceUsage == 8 {
 						result.Set(column.Name, self.ParseTaggedValueWithPrimitiveDecoder(self.ctx, buf, func(bytes []byte) any {
+							if len(bytes) < 8 {
+								return nil
+							}
 							return math.Float64frombits(binary.LittleEndian.Uint64(bytes))
 						}))
 					}
@@ -407,6 +431,9 @@ func (self *Table) tagToRecord(value *Value, header *PageHeader) *ordereddict.Di
 			case "DateTime":
 				if column.SpaceUsage == 8 {
 					result.Set(column.Name, self.ParseTaggedValueWithPrimitiveDecoder(self.ctx, buf, func(bytes []byte) any {
+						if len(bytes) < 8 {
+							return nil
+						}
 						switch column.Flags {
 						case 1:
 							// A more modern way of encoding
@@ -438,6 +465,9 @@ func (self *Table) tagToRecord(value *Value, header *PageHeader) *ordereddict.Di
 				case "Long long", "Currency":
 					if column.SpaceUsage == 8 {
 						result.Set(column.Name, self.ParseTaggedValueWithPrimitiveDecoder(self.ctx, buf, func(bytes []byte) any {
+							if len(bytes) < 8 {
+								return nil
+							}
 							return binary.LittleEndian.Uint64(bytes)
 						}))
 					}
@@ -518,9 +548,15 @@ func (self *Table) ParseMultiValue(buffer []byte, parseFn func([]byte) any, fLon
 		2. A long value in a multi-value can be compressed iff it is not separated
 		3. If a long value in a multi-value is neither compressed nor separated it is considered an intrinsic multi-value
 	*/
+	if len(buffer) < 2 {
+		return nil
+	}
 	var multiValues []any
 	var maskIb uint16 = 0x7fff
 	numberOfMvs := int(binary.LittleEndian.Uint16(buffer[0:2])&maskIb) / 2
+	if numberOfMvs == 0 || numberOfMvs*2 > len(buffer) {
+		return nil
+	}
 	for imv := 0; imv < numberOfMvs; imv++ {
 		mv1 := binary.LittleEndian.Uint16(buffer[2*imv : 2*imv+2])
 		ib1 := int(mv1 & maskIb)
@@ -565,9 +601,12 @@ func (self *Table) ParseMultiValue(buffer []byte, parseFn func([]byte) any, fLon
 }
 
 func ParseTwoValue(buffer []byte, parseFn func([]byte) any) []any {
+	if len(buffer) == 0 {
+		return nil
+	}
 	var twoValues []any
 	lenFstValue := int(buffer[0])
-	if lenFstValue > len(buffer) {
+	if 1+lenFstValue > len(buffer) {
 		return nil
 	}
 
@@ -630,7 +669,11 @@ func ParseTaggedValues(ctx *ESEContext, buffer []byte) map[uint32]TaggedValue {
 	tags := []tagBuffer{}
 
 	// Tags go from 0 to the start of the first tag's data
-	for offset := int64(0); offset < int64(ctx.GetTaggedValueOffset(first_record.TagData())); offset += 4 {
+	tagsEnd := int64(ctx.GetTaggedValueOffset(first_record.TagData()))
+	if tagsEnd > int64(len(buffer)) {
+		tagsEnd = int64(len(buffer))
+	}
+	for offset := int64(0); offset+4 <= tagsEnd; offset += 4 {
 		record_tag := ctx.Profile.RecordTag(reader, offset)
 		if Debug {
 			fmt.Printf("RecordTag %v\n", record_tag.DebugString())
@@ -788,6 +831,9 @@ func (self *Catalog) __addItem(header *PageHeader, id int64, value *Value) error
 		self.currentTable.Indexes.Set(itemName, catalog)
 
 	case "CATALOG_TYPE_LONG_VALUE":
+		if self.currentTable == nil {
+			return errors.New("Internal Error: No existing table when adding long value")
+		}
 		if Debug {
 			fmt.Printf("Catalog name %v for table %v\n", itemName, self.currentTable.Name)
 		}
