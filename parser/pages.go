@@ -23,6 +23,9 @@ type Value struct {
 }
 
 func (self *Value) GetBuffer() []byte {
+	if self.BufferSize <= 0 {
+		return nil
+	}
 	result := make([]byte, self.BufferSize)
 	self.reader.ReadAt(result, self.BufferOffset)
 	return result

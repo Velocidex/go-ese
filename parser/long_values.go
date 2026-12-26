@@ -21,6 +21,9 @@ type LongValue struct {
 func (self *LongValue) Buffer() []byte {
 	start := int64(self.Key.EndOffset())
 	length := self.Value.BufferSize - start
+	if length <= 0 {
+		return nil
+	}
 	if length > MAX_MEMORY {
 		length = MAX_MEMORY
 	}
@@ -115,12 +118,15 @@ func (self *LVKEY_BUFFER) ParseKey(ctx *ESEContext, header *PageHeader, value *V
 		for i := uint64(0); i < prefix_lenth; i++ {
 			key.prefix = append(key.prefix, external_value[i])
 		}
-		key_buffer := self.KeyBuffer()
+		key_buffer := []byte(self.KeyBuffer())
 		if suffix_length > 8 {
 			suffix_length = 8
 		}
+		for uint64(len(key_buffer)) < suffix_length {
+			key_buffer = append(key_buffer, 0)
+		}
 
-		key.suffix = []byte(key_buffer[:suffix_length])
+		key.suffix = key_buffer[:suffix_length]
 		key.end_offset += suffix_length
 
 	} else {
