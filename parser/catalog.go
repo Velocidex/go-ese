@@ -276,8 +276,8 @@ func (self *Table) tagToRecord(value *Value, header *PageHeader) *ordereddict.Di
 			index := int64(column.Identifier) - 127 - 1
 			itemLen := int64(ParseUint16(reader, variableSizeOffset+index*2))
 
-			if itemLen&0x8000 > 0 {
-				// Empty Item
+			if itemLen&0x8000 > 0 || itemLen < prevItemLen {
+				// Empty or malformed non-monotonic item
 				itemLen = prevItemLen
 				result.Set(column.Name, nil)
 
