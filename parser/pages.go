@@ -68,7 +68,7 @@ func (self *Tag) ValueOffsetInPage(ctx *ESEContext, page *PageHeader) int64 {
 func (self *Tag) FFlags() uint16 {
 	// CPAGE::TAG::FFlags
 	// https://github.com/microsoft/Extensible-Storage-Engine/blob/933dc839b5a97b9a5b3e04824bdd456daf75a57d/dev/ese/src/ese/cpage.cxx#1212
-	return (self._ValueOffset() & 0x1fff) >> 13
+	return self._ValueOffset() >> 13
 }
 
 func (self *Tag) ValueSize(ctx *ESEContext) uint16 {
