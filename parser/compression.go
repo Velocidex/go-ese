@@ -14,16 +14,13 @@ func Decompress7BitCompression(buf []byte) []byte {
 	bit_index := 0
 
 	for i := 1; i < len(buf); i++ {
-		slice := buf[i : i+1]
+		var pair [2]byte
+		pair[0] = buf[i]
 		if i+1 < len(buf) {
-			slice = append(slice, buf[i+1])
+			pair[1] = buf[i+1]
 		}
 
-		for len(slice) < 2 {
-			slice = append(slice, 0)
-		}
-
-		value_16bit |= binary.LittleEndian.Uint16(slice) << bit_index
+		value_16bit |= binary.LittleEndian.Uint16(pair[:]) << bit_index
 		result = append(result, byte(value_16bit&0x7f))
 
 		value_16bit >>= 7
