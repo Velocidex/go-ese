@@ -87,7 +87,7 @@ func ParseText(reader io.ReaderAt, offset int64, len int64, flags uint32) string
 
 	data := make([]byte, len)
 	n, err := reader.ReadAt(data, offset)
-	if err != nil {
+	if err != nil && (err != io.EOF || n == 0) {
 		return ""
 	}
 	data = data[:n]

@@ -29,8 +29,11 @@ func (self *LongValue) Buffer() []byte {
 	}
 
 	result := make([]byte, length)
-	self.Value.Reader().ReadAt(result, start)
-	return result
+	n, _ := self.Value.Reader().ReadAt(result, start)
+	if n <= 0 {
+		return nil
+	}
+	return result[:n]
 }
 
 func (self *LongValue) Reader() io.ReaderAt {
