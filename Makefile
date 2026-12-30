@@ -8,7 +8,7 @@ windows:
 	    -o eseparser.exe ./bin/*.go
 
 generate:
-	cd parser/ && binparsegen conversion.spec.yaml > ese_gen.go
+	cd parser/ && binparsegen conversion.spec.yaml | gofmt > ese_gen.go
 
 
 test:
